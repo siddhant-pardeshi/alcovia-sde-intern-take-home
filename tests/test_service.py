@@ -101,18 +101,9 @@ def test_repository_hygiene() -> None:
         assert (REPO_ROOT / needed).exists(), needed
 
 
-def _readme_prose() -> str:
-    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    readme = re.sub(r"```.*?```", "", readme, flags=re.S)  # code is not prose
-    readme = re.sub(r"^\s*\[!\[.*$", "", readme, flags=re.M)  # badge lines
-    readme = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", readme)  # the hero image
-    return re.sub(r"<[^>]+>", " ", readme)
-
-
 def test_readme_is_one_page_and_shows_only_what_works() -> None:
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    words = re.findall(r"[A-Za-z0-9'\u2019-]+", _readme_prose())  # U+2019: a word's apostrophe
-    assert len(words) <= 620, len(words)
+    assert len(readme.split()) <= 600, len(readme.split())  # the whole page, counted as wc -w does
     for command in (
         "python -m app",
         "pip install -r requirements-dev.txt",
@@ -122,14 +113,25 @@ def test_readme_is_one_page_and_shows_only_what_works() -> None:
         "python -m compileall -q app",
     ):
         assert command in readme, command
-    for claim in (
-        "A refusal never reveals existence",
+    assert "https://github.com/siddhant-pardeshi/alcovia-sde-intern-take-home" in readme
+    for judgment in (
+        "Scope before lookup",
         "One envelope, four codes",
-        "Actions are durable",
-        "not deployed",
+        "Responses are allow-lists",
+        "Fixed time",
+        "Dirty rows are reported, not repaired",
+        "only on durable storage",  # replay is worth nothing on a host that discards its disk
+        "POST /reset",
     ):
-        assert claim in readme, claim
-    assert "add the deployed base URL" not in readme  # no placeholder survives submission
+        assert judgment in readme, judgment
+    hosted = [
+        url
+        for url in re.findall(r"https?://[^\s)\"']+", readme)
+        if "github.com/siddhant-pardeshi/alcovia-sde-intern-take-home" not in url
+    ]
+    not_deployed = "not deployed yet" in readme
+    assert bool(hosted) != not_deployed  # a real demo URL, or the truth that there is none
+    assert "TODO" not in readme and "add the deployed base URL" not in readme
     assert not re.search(r"\b436\b|\b546\b", readme)  # no hard-coded test count to go stale
 
 
