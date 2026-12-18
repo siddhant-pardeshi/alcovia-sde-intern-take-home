@@ -10,9 +10,7 @@ https://github.com/siddhant-pardeshi/alcovia-sde-intern-take-home · Live API: h
 
 ![How one tool call is kept safe: identity, scope, then rules; a forged call is refused the same way whether the id is foreign or nonexistent.](docs/how-a-call-is-kept-safe.svg)
 
-![A narrated walkthrough of this build.](docs/walkthrough.mp4)
-
-[Transcript](docs/walkthrough-transcript.md)
+[▶ Watch the walkthrough (110 s, narrated)](https://alcovia-walkthrough.vercel.app/walkthrough.mp4) · [transcript](docs/walkthrough-transcript.md) · [video file](docs/walkthrough.mp4)
 
 ## Run it
 
@@ -78,7 +76,7 @@ python -m compileall -q app
 
 - **Docker**: `docker build -t alcovia-tools . && docker run -p 8000:8000 alcovia-tools`. Mount a volume at
   `/var/lib/alcovia` to keep actions across restarts. `render.yaml` deploys the same image on Render.
-- **Live demo**: `https://alcovia-tools-eight.vercel.app` (free Vercel Hobby plan; opened in a browser it shows the
+- **Live demo**: `https://alcovia-tools-eight.vercel.app` (free Vercel Hobby plan; a browser gets the
   interactive docs). It runs as serverless functions whose storage is per-instance and temporary, so an action's
   effect can be missing from a later call. `POST /reset` always restores the fixtures. Run automated checks against
   the local or Docker service.

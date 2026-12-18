@@ -194,27 +194,29 @@ def test_the_readme_has_one_visual_and_it_is_local_and_accessible() -> None:
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     embeds = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", readme)
     local = [source for source in embeds if not source.startswith("http")]
-    image_ext = re.compile(r"\.(svg|png|jpe?g|gif|webp)$", re.I)
-    images = [source for source in local if image_ext.search(source)]
-    videos = [source for source in local if not image_ext.search(source)]
-    assert len(images) == 1, local  # one compact diagram, no walls of images
-    assert videos == ["docs/walkthrough.mp4"]  # the walkthrough is the only other embed
-    hero = REPO_ROOT / images[0]
-    assert hero.exists() and hero.stat().st_size < 40 * 1024, images[0]
+    # One compact diagram, and no video embeds at all: GitHub serves a committed .mp4
+    # as application/octet-stream, which every anonymous visitor sees as a broken image.
+    assert local == ["docs/how-a-call-is-kept-safe.svg"], local
+    hero = REPO_ROOT / local[0]
+    assert hero.exists() and hero.stat().st_size < 40 * 1024, local[0]
     svg = hero.read_text(encoding="utf-8")
     for needed in ("<title", "<desc", "prefers-reduced-motion"):
         assert needed in svg, needed
     assert re.search(r"!\[[^\]]{40,}\]\(", readme)  # a real description, not a filename
 
 
-def test_the_walkthrough_video_is_real_small_and_transcribed() -> None:
-    """GitHub renders a committed mp4 in the README only under 10 MB; a silent,
-    untranscribed video would not be a substitute for the written record."""
+def test_the_walkthrough_video_is_playable_linked_and_transcribed() -> None:
+    """The committed mp4 is the archival copy; the README must also link a hosted copy
+    a browser can actually play (a committed mp4 embed renders broken), plus a
+    transcript that labels the synthesized narration honestly."""
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "![A narrated walkthrough of this build.](docs/walkthrough.mp4)" in readme
+    assert re.search(r"\[▶ [^\]]+\]\(https://[^\s)]+\.mp4\)", readme), (
+        "the README must link a playable copy of the walkthrough"
+    )
+    assert "docs/walkthrough-transcript.md" in readme
     video = REPO_ROOT / "docs" / "walkthrough.mp4"
     assert video.exists(), video
-    assert video.stat().st_size < 10 * 1024 * 1024  # GitHub's video render limit
+    assert video.stat().st_size < 10 * 1024 * 1024  # GitHub's video attachment limit
     head = video.read_bytes()[:12]
     assert head[4:8] == b"ftyp" and b"isom" in head[8:12]  # a real MP4 container
     transcript = (REPO_ROOT / "docs" / "walkthrough-transcript.md").read_text(encoding="utf-8")
