@@ -91,8 +91,14 @@ def test_cancelled_session_gets_its_own_explanation(api: Service) -> None:
 
 
 @pytest.mark.parametrize("session_id", ["S999", "s005", "S5", "S005 ", "S001,S005"])
-def test_unknown_session_id_is_not_found(api: Service, session_id: str) -> None:
-    expect_error(move(api, session_id, FREE), "not_found")
+def test_unknown_session_id_gets_exactly_a_foreign_sessions_answer(
+    api: Service, session_id: str
+) -> None:
+    """P014 may move S005 but not S003: an id that matches nothing must look like S003."""
+    foreign = move(api, "S003", FREE)
+    expect_error(foreign, "forbidden")
+    assert move(api, session_id, FREE) == foreign
+    assert api.log_entries() == []
 
 
 @pytest.mark.parametrize(

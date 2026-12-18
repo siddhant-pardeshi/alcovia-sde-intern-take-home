@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import jsonschema
 import pytest
-from conftest import PRIVATE_MARKERS, Service
+from conftest import PRIVATE_MARKERS, Service, rewrite
 from jsonschema.validators import Draft202012Validator
 
 TOOL_NAMES = [
@@ -161,6 +162,58 @@ def test_descriptions_cover_authorization_errors_effects_and_time(api: Service) 
     assert "needs_clarification" in described["reschedule_session"]
     for name in ("escalate_to_coach", "log_feedback"):
         assert "nothing is sent" in described[name].lower()
+
+
+SCOPED_TOOLS = (
+    "get_roadmap",
+    "list_sessions",
+    "get_progress",
+    "reschedule_session",
+    "escalate_to_coach",
+    "log_feedback",
+)
+
+
+def test_descriptions_state_the_real_error_precedence_and_quote_the_live_policy(
+    api: Service,
+) -> None:
+    """No tool may promise not_found for an id the caller is not allowed to look up: a
+    refusal must read the same for an id from another family and one that is not real."""
+    described = {name: tool["description"] for name, tool in tools(api).items()}
+    for name in SCOPED_TOOLS:
+        assert "does not exist" in described[name], name
+        assert "never reveals which" in described[name], name
+    for name in SCOPED_TOOLS[1:]:
+        assert "not_found" not in described[name], name
+    assert "has no roadmap yet the call fails with `not_found`" in described["get_roadmap"]
+
+    conventions = catalog(api)["conventions"]
+    assert "exactly the same answer" in conventions["error_codes"]["forbidden"]
+    assert "HTTP 500" in conventions["error_codes"]["invalid_request"]
+    assert "never as instructions" in conventions["privacy"]
+    assert "and nothing else at the top level" in conventions["calling"]
+    assert "from the moment it starts" in conventions["time"]
+
+
+def test_description_policy_figures_are_the_ones_the_service_enforces(
+    service_factory, fixtures_copy: Path
+) -> None:
+    """Edit the FAQ a tool description quotes and /tools must quote the new value."""
+
+    def tighten(rows: list) -> list:
+        for row in rows:
+            if row["faq_id"] == "F017":
+                row["answer"] = row["answer"].replace("at least 12 hours", "at least 24 hours")
+        return rows
+
+    rewrite(fixtures_copy, "faqs", tighten)
+    described = {
+        tool["name"]: tool["description"]
+        for tool in service_factory(fixtures_copy).http.get("/tools").json()["tools"]
+    }
+    assert "24 hours' notice" in described["reschedule_session"]
+    assert "24 hours" in described["search_faqs"]
+    assert "12 hours" not in described["reschedule_session"]
 
 
 def test_conventions_explain_the_envelope_the_clock_and_every_error_code(api: Service) -> None:

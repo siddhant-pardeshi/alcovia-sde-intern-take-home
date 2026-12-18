@@ -1,3 +1,6 @@
+# Python 3.11, 3.12, 3.13 and 3.14: the full test suite passes on each;
+# the Docker image runs 3.12.
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

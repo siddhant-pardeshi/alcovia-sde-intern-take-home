@@ -110,9 +110,17 @@ def test_paused_student_and_student_without_roadmap_accept_actions(api: Service)
 
 
 @pytest.mark.parametrize("student_id", ["ST999", "st009"])
-def test_unknown_student_is_not_found(api: Service, student_id: str) -> None:
-    expect_error(escalate(api, "P009", "parent", student_id), "not_found")
-    expect_error(feedback(api, "C02", "coach", student_id), "not_found")
+def test_unknown_student_gets_exactly_a_foreign_students_answer(
+    api: Service, student_id: str
+) -> None:
+    """P001 and C01 are outside ST009's circle: an unknown id must answer as ST009 does."""
+    foreign_escalation = escalate(api, "P001", "parent", "ST009")
+    foreign_feedback = feedback(api, "C01", "coach", "ST009")
+    expect_error(foreign_escalation, "forbidden")
+    expect_error(foreign_feedback, "forbidden")
+    assert escalate(api, "P001", "parent", student_id) == foreign_escalation
+    assert feedback(api, "C01", "coach", student_id) == foreign_feedback
+    assert api.log_entries() == []
 
 
 # ------------------------------------------------------------------ validation

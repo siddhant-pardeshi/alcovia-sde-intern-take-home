@@ -69,7 +69,8 @@ Instant = Annotated[str, StringConstraints(pattern=INSTANT_PATTERN), AfterValida
 class ToolRequest(BaseModel):
     """Envelope of every tool call. Identity is verified against the caller registry."""
 
-    model_config = ConfigDict(extra="ignore")
+    # Strict like the tool arguments: exactly caller_id, role and args, nothing else.
+    model_config = ConfigDict(extra="forbid")
 
     caller_id: Id = Field(
         description="Signed-in person the assistant is acting for: a student, parent or coach id."
@@ -112,9 +113,9 @@ class ListSessionsArgs(_Args):
     status: Literal["upcoming", "past"] | None = Field(
         None,
         description=(
-            "'upcoming' = sessions still to happen (never cancelled ones); 'past' = sessions "
-            "whose scheduled time has already passed. Omit to get every session, cancelled "
-            "ones included."
+            "'upcoming' = sessions that have not started yet (never cancelled ones); "
+            "'past' = sessions that have already started. Omit to get every session, "
+            "cancelled ones included."
         ),
     )
 

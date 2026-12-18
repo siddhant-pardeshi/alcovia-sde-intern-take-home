@@ -11,3 +11,13 @@ services:
       - key: PYTHONUNBUFFERED
         value: "1"
       # Render injects PORT (10000 by default); `python -m app` binds 0.0.0.0:$PORT.
+    # The action log lives at /var/lib/alcovia/actions_log.jsonl inside the container.
+    # On the free plan that filesystem is ephemeral: actions survive a restart of the
+    # same instance and are replayed from the log, but a redeploy or a new instance
+    # starts from the original dataset. To keep them across deploys, move the service
+    # to a paid plan and mount a persistent disk where the log is written:
+    #
+    # disk:
+    #   name: alcovia-audit
+    #   mountPath: /var/lib/alcovia
+    #   sizeGB: 1

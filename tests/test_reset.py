@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from conftest import Service, expect_ok
+from conftest import RESET_OK, Service, expect_ok
 
 
 def snapshot(api: Service) -> dict:
@@ -79,7 +79,7 @@ def test_reset_after_a_sequence_of_actions_restores_everything(api: Service) -> 
     assert len(api.log_entries()) == 8
     assert snapshot(api) != pristine
 
-    assert api.http.post("/reset").json() == {"ok": True}
+    assert api.http.post("/reset").json() == RESET_OK
     assert snapshot(api) == pristine
     assert api.log_path.exists() and api.log_path.read_text(encoding="utf-8") == ""
     # counters are back to zero
@@ -109,14 +109,14 @@ def test_reset_is_idempotent(api: Service) -> None:
     pristine = snapshot(api)
     do_mixed_actions(api)
     for _ in range(3):
-        assert api.http.post("/reset").json() == {"ok": True}
+        assert api.http.post("/reset").json() == RESET_OK
     assert snapshot(api) == pristine
     assert api.log_entries() == []
 
 
 def test_reset_ignores_a_request_body(api: Service) -> None:
     response = api.http.post("/reset", json={"caller_id": "P001", "role": "parent", "args": {}})
-    assert response.status_code == 200 and response.json() == {"ok": True}
+    assert response.status_code == 200 and response.json() == RESET_OK
 
 
 def test_reset_recreates_a_deleted_log_file(api: Service) -> None:

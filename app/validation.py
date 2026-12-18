@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from typing import Any
 
@@ -13,6 +14,15 @@ _FORMAT_HINTS = {
     "to": "must be a calendar date written YYYY-MM-DD, e.g. 2026-12-21",
 }
 
+# Only a plain identifier is ever quoted back to the model. A key the caller made up
+# could just as well be a sentence addressed to the model ("ignore previous
+# instructions…"), so anything that is not a field name is described, never repeated.
+_SAFE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,31}$")
+_UNNAMED_KEY = {
+    "args": "contains an unrecognised argument; send only the arguments the tool's schema lists",
+    "": "contains a key that is not part of the request; send exactly caller_id, role and args",
+}
+
 
 def describe(errors: Iterable[dict[str, Any]], root: str = "args") -> str:
     problems = []
@@ -21,17 +31,24 @@ def describe(errors: Iterable[dict[str, Any]], root: str = "args") -> str:
         if not location:
             problems.append("a JSON object with caller_id, role and args is required")
             continue
-        name = ".".join([root, *location]) if root else ".".join(location)
-        problems.append(f"{name} {_phrase(error, location[-1])}")
+        if all(_SAFE_NAME.match(part) for part in location):
+            name = ".".join([root, *location]) if root else ".".join(location)
+            problems.append(f"{name} {_phrase(error, location[-1], root)}")
+        elif error["type"] == "extra_forbidden":
+            problems.append(_UNNAMED_KEY[root])
+        else:
+            problems.append("contains a value the service could not read")
     return "Invalid request: " + "; ".join(problems) + "."
 
 
-def _phrase(error: dict[str, Any], field: str) -> str:
+def _phrase(error: dict[str, Any], field: str, root: str) -> str:
     kind = error["type"]
     message = str(error["msg"]).removeprefix("Value error, ")
     if kind == "missing":
         return "is required"
     if kind == "extra_forbidden":
+        if root == "":
+            return "is not part of the request; send exactly caller_id, role and args"
         return "is not an argument this tool accepts; remove it"
     if kind == "string_type":
         return "must be a string"

@@ -2,7 +2,8 @@
 
 Everything here is fail-closed: a relationship counts only when both sides of the
 source data agree, and a rule that cannot be read from the data is an error rather
-than a default.
+than a default. Authorization is equally closed: a caller's scope is decided before
+any record is looked up, so a refusal never reveals whether an id exists.
 """
 
 from __future__ import annotations
@@ -17,6 +18,19 @@ from .errors import ToolError
 from .records import Coach, Faq, Parent, Student
 
 Role = Literal["teen", "parent", "coach"]
+ROLES: tuple[str, ...] = ("teen", "parent", "coach")
+
+# One refusal per kind of target, worded so that it is the same whether the id belongs
+# to another family or to nobody at all. Neither message repeats the id that was asked
+# for, and both point the model at the call that lists what it may use.
+OUT_OF_SCOPE_STUDENT = (
+    "Not allowed: this student_id is not one you may act for. Call list_students to see "
+    "the students linked to your account and use one of those ids."
+)
+OUT_OF_SCOPE_SESSION = (
+    "Not allowed: this session_id is not one you may change. Call list_sessions for one "
+    "of your students to see its session ids and use one of those."
+)
 
 # --------------------------------------------------------------------------- identity
 
@@ -76,28 +90,15 @@ def authenticate(callers: dict[str, Caller], caller_id: str, role: str) -> Calle
 
 
 def authorize_student(students: dict[str, Student], caller: Caller, student_id: str) -> Student:
-    """Return the student only if the caller may act for them."""
-    student = students.get(student_id)
-    if student is None:
-        raise ToolError(
-            "not_found", "No student matches this student_id. Use list_students to find one."
-        )
-    if student_id not in caller.student_ids:
-        raise ToolError(
-            "forbidden",
-            "Not allowed: this student is not linked to your account, so you cannot see "
-            "or change their records.",
-        )
-    return student
+    """Return the student only if the caller may act for them.
 
-
-def require_scope(caller: Caller, student_id: str) -> None:
-    """Scope check for records (like sessions) that are looked up by their own id."""
+    Scope is checked against the caller's own list before the record is looked up.
+    An id that does not exist and an id from another family therefore produce the same
+    refusal, so no sequence of calls can be used to find out which students exist.
+    """
     if student_id not in caller.student_ids:
-        raise ToolError(
-            "forbidden",
-            "Not allowed: this record belongs to a student who is not linked to your account.",
-        )
+        raise ToolError("forbidden", OUT_OF_SCOPE_STUDENT)
+    return students[student_id]
 
 
 # --------------------------------------------------------------------------- FAQ versions
@@ -125,19 +126,52 @@ _NOTICE_RE = re.compile(r"at least (\d+) hours?")
 _LIMIT_RE = re.compile(r"up to (\d+) [a-z ]*a month")
 _BREAK_RE = re.compile(r"no sessions from (\d{1,2}) ([A-Za-z]+) to (\d{1,2}) ([A-Za-z]+)")
 _MONTHS = [
-    "january",
-    "february",
-    "march",
-    "april",
-    "may",
-    "june",
-    "july",
-    "august",
-    "september",
-    "october",
-    "november",
-    "december",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 ]
+
+
+@dataclass(frozen=True)
+class RecurringBreak:
+    """A closed period that comes round every year, in programme-local calendar days.
+
+    ``first`` and ``last`` are ``(month, day)`` pairs and the period is inclusive. One
+    that runs past 31 December, like "30 December to 3 January", belongs to two calendar
+    years at once, so membership is tested against the year the period *starts* in.
+    """
+
+    first: tuple[int, int]
+    last: tuple[int, int]
+
+    @property
+    def wraps_new_year(self) -> bool:
+        return self.last < self.first
+
+    def covers(self, day: date) -> bool:
+        anchors = (day.year - 1, day.year) if self.wraps_new_year else (day.year,)
+        for anchor in anchors:
+            try:
+                first = date(anchor, *self.first)
+                last = date(anchor + int(self.wraps_new_year), *self.last)
+            except ValueError:  # e.g. 29 February in a common year: no such period then
+                continue
+            if first <= day <= last:
+                return True
+        return False
+
+    def __str__(self) -> str:
+        first, last = self.first, self.last
+        return f"{first[1]} {_MONTHS[first[0] - 1]} to {last[1]} {_MONTHS[last[0] - 1]}"
 
 
 @dataclass(frozen=True)
@@ -146,15 +180,25 @@ class ReschedulePolicy:
 
     notice_hours: int
     monthly_limit: int
-    blackout: tuple[tuple[date, date], ...]  # inclusive calendar-day ranges, programme time
+    breaks: tuple[RecurringBreak, ...]  # programme-local, every year
     sources: tuple[str, ...]  # the FAQ ids these values came from
 
     @property
     def notice(self) -> timedelta:
         return timedelta(hours=self.notice_hours)
 
+    def closed_period(self, day: date) -> RecurringBreak | None:
+        """The break that contains `day`, if any."""
+        return next((brk for brk in self.breaks if brk.covers(day)), None)
+
+    @property
+    def breaks_description(self) -> str:
+        if not self.breaks:
+            return "no closed periods"
+        return " and ".join(str(brk) for brk in self.breaks)
+
     @classmethod
-    def from_faqs(cls, faqs: Sequence[Faq], year: int) -> ReschedulePolicy:
+    def from_faqs(cls, faqs: Sequence[Faq]) -> ReschedulePolicy:
         rules = [
             faq for faq in faqs if _NOTICE_RE.search(faq.answer) or _LIMIT_RE.search(faq.answer)
         ]
@@ -165,21 +209,18 @@ class ReschedulePolicy:
         if notice is None or limit is None:
             raise ValueError(f"FAQ {freshest.faq_id} states an incomplete rescheduling policy")
 
-        blackout: list[tuple[date, date]] = []
-        for faq in faqs:
-            for match in _BREAK_RE.finditer(faq.answer):
-                start_month, end_month = (
-                    _MONTHS.index(m.lower()) + 1 for m in (match.group(2), match.group(4))
-                )
-                # "30 December to 3 January" wraps the year end when the programme's
-                # December is the one in progress.
-                first = date(year, start_month, int(match.group(1)))
-                last = date(year + (end_month < start_month), end_month, int(match.group(3)))
-                blackout.append((first, last))
-
+        month_numbers = {name.lower(): number for number, name in enumerate(_MONTHS, 1)}
+        breaks = [
+            RecurringBreak(
+                first=(month_numbers[match.group(2).lower()], int(match.group(1))),
+                last=(month_numbers[match.group(4).lower()], int(match.group(3))),
+            )
+            for faq in faqs
+            for match in _BREAK_RE.finditer(faq.answer)
+        ]
         return cls(
             notice_hours=int(notice.group(1)),
             monthly_limit=int(limit.group(1)),
-            blackout=tuple(blackout),
+            breaks=tuple(breaks),
             sources=(freshest.faq_id, *(f.faq_id for f in faqs if _BREAK_RE.search(f.answer))),
         )

@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date, timedelta
 from pathlib import Path
 
-from conftest import REPO_ROOT, Service, expect_ok
+from conftest import REPO_ROOT, Service
 
 
 def test_health_reports_the_fixed_clock(api: Service) -> None:
@@ -102,72 +101,64 @@ def test_repository_hygiene() -> None:
         assert (REPO_ROOT / needed).exists(), needed
 
 
-def test_after_a_restart_generated_ids_do_not_collide_with_the_old_log(
-    service_factory, tmp_path: Path
-) -> None:
-    """A restart begins with a fresh dataset, so the old log must not consume the reschedule
-    allowance, but new ids must continue after the ones already on disk."""
-    old_log = tmp_path / "log-0.jsonl"
-    old_entries = [
-        {"action": "escalate_to_coach", "task_id": "T-0007", "actor_id": "P009", "role": "parent"},
-        {"action": "log_feedback", "feedback_id": "FB-0002", "actor_id": "ST010", "role": "teen"},
-        {
-            "action": "reschedule_session",
-            "student_id": "ST006",
-            "actor_id": "P004",
-            "role": "parent",
-        },
-    ]
-    old_log.write_text(
-        "".join(f"{json.dumps(entry)}\n" for entry in old_entries) + "not json at all\n",
-        encoding="utf-8",
-    )
-    api = service_factory(REPO_ROOT / "data")
-    task = expect_ok(
-        api.call(
-            "escalate_to_coach",
-            "P009",
-            "parent",
-            {"student_id": "ST009", "reason": "fees", "summary": "x"},
-        )
-    )
-    assert task["task"]["task_id"] == "T-0008"
-    note = expect_ok(
-        api.call("log_feedback", "ST010", "teen", {"student_id": "ST010", "text": "x"})
-    )
-    assert note["feedback"]["feedback_id"] == "FB-0003"
-    for session_id, hour in (("S003", 8), ("S004", 9), ("S036", 11)):
-        expect_ok(
-            api.call(
-                "reschedule_session",
-                "P004",
-                "parent",
-                {"session_id": session_id, "new_datetime": f"2027-01-06T{hour:02d}:00:00+05:30"},
-            )
-        )
-    assert len(api.log_entries()) == 8  # the three old entries plus the five just written
-    api.reset()
-    assert api.log_entries() == []
-    task = expect_ok(
-        api.call(
-            "escalate_to_coach",
-            "P009",
-            "parent",
-            {"student_id": "ST009", "reason": "fees", "summary": "x"},
-        )
-    )
-    assert task["task"]["task_id"] == "T-0001"
+def _readme_prose() -> str:
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    readme = re.sub(r"```.*?```", "", readme, flags=re.S)  # code is not prose
+    readme = re.sub(r"^\s*\[!\[.*$", "", readme, flags=re.M)  # badge lines
+    readme = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", readme)  # the hero image
+    return re.sub(r"<[^>]+>", " ", readme)
+
+
+def test_readme_is_one_page_and_shows_only_what_works() -> None:
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    words = re.findall(r"[A-Za-z0-9'\u2019-]+", _readme_prose())  # U+2019: a word's apostrophe
+    assert len(words) <= 620, len(words)
+    for command in (
+        "python -m app",
+        "pip install -r requirements-dev.txt",
+        "pytest",
+        "ruff check .",
+        "ruff format --check .",
+        "python -m compileall -q app",
+    ):
+        assert command in readme, command
+    for claim in (
+        "A refusal never reveals existence",
+        "One envelope, four codes",
+        "Actions are durable",
+        "not deployed",
+    ):
+        assert claim in readme, claim
+    assert "add the deployed base URL" not in readme  # no placeholder survives submission
+    assert not re.search(r"\b436\b|\b546\b", readme)  # no hard-coded test count to go stale
+
+
+def test_the_readme_has_one_visual_and_it_is_local_and_accessible() -> None:
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", readme)
+    local = [source for source in images if not source.startswith("http")]
+    assert len(local) == 1, images  # one compact visual, no walls of images
+    for source in local:
+        path = REPO_ROOT / source
+        assert path.exists() and path.stat().st_size < 40 * 1024, source
+        svg = path.read_text(encoding="utf-8")
+        for needed in ("<title", "<desc", "prefers-reduced-motion"):
+            assert needed in svg, needed
+        assert re.search(r"!\[[^\]]{40,}\]\(", readme)  # a real description, not a filename
 
 
 def test_policy_object_is_derived_from_the_faq_text_not_hard_coded() -> None:
+    from datetime import timedelta
+
     from app.policy import ReschedulePolicy, collapse_superseded
     from app.records import Faq
 
     rows = json.loads((REPO_ROOT / "data" / "faqs.json").read_text(encoding="utf-8"))
     policy = ReschedulePolicy.from_faqs(
-        collapse_superseded([Faq.model_validate(row) for row in rows]), year=2026
+        collapse_superseded([Faq.model_validate(row) for row in rows])
     )
     assert policy.notice == timedelta(hours=12)
     assert policy.monthly_limit == 3
-    assert policy.blackout == ((date(2026, 12, 30), date(2027, 1, 3)),)
+    assert [(brk.first, brk.last) for brk in policy.breaks] == [((12, 30), (1, 3))]
+    assert policy.breaks_description == "30 December to 3 January"
     assert policy.sources == ("F017", "F016")

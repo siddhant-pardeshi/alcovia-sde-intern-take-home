@@ -64,13 +64,16 @@ def test_exhaustive_scope_matrix(api: Service, tool: str, args: dict) -> None:
 @pytest.mark.parametrize(
     "student_id", ["ST999", "ST000", "st001", "ST1", "ST001 ", " ST001", "*", "1 OR 1=1"]
 )
-def test_unknown_or_malformed_student_id_is_not_found(
+def test_unknown_or_malformed_student_id_gets_exactly_a_foreign_students_answer(
     api: Service, tool: str, args: dict, student_id: str
 ) -> None:
+    """No existence oracle: the whole public body, code and message, is the same for an
+    id that belongs to another family and one that belongs to nobody."""
     for caller_id, role in (("C01", "coach"), ("P001", "parent"), ("ST001", "teen")):
-        expect_error(
-            api.call(tool, caller_id, role, {**args, "student_id": student_id}), "not_found"
-        )
+        foreign_id = next(s["student_id"] for s in STUDENTS if circle(s).get(caller_id) != role)
+        foreign = api.call(tool, caller_id, role, {**args, "student_id": foreign_id})
+        expect_error(foreign, "forbidden")
+        assert api.call(tool, caller_id, role, {**args, "student_id": student_id}) == foreign
     assert api.log_entries() == []
 
 
