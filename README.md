@@ -4,7 +4,7 @@
 
 **Eight HTTP tools an LLM can call for teens, parents and coaches, with every privacy and policy rule enforced in code rather than left to the model.**
 
-https://github.com/siddhant-pardeshi/alcovia-sde-intern-take-home · Live API and docs: not deployed yet
+https://github.com/siddhant-pardeshi/alcovia-sde-intern-take-home · Live API: https://alcovia-tools-eight.vercel.app · Docs: https://alcovia-tools-eight.vercel.app/docs
 
 </div>
 
@@ -73,7 +73,8 @@ python -m compileall -q app
 ## Deploy
 
 - **Docker**: `docker build -t alcovia-tools . && docker run -p 8000:8000 alcovia-tools`. Mount a volume at
-  `/var/lib/alcovia` to keep actions across restarts.
-- **Koyeb Free** (the primary demo) builds the Dockerfile from GitHub. A free instance has no volume and scales to zero
-  after an idle hour, so a spin-down or redeploy can return the demo to the original fixtures.
-- **Render**: `render.yaml` is an optional fallback.
+  `/var/lib/alcovia` to keep actions across restarts. `render.yaml` deploys the same image on Render.
+- **Live demo**: `https://alcovia-tools-eight.vercel.app` (free Vercel Hobby plan; opened in a browser it shows the
+  interactive docs). It runs as serverless functions whose storage is per-instance and temporary, so an action's
+  effect can be missing from a later call. `POST /reset` always restores the fixtures. Run automated checks against
+  the local or Docker service.

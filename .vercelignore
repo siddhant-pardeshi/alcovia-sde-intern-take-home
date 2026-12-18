@@ -1,0 +1,24 @@
+# What the hosted demo (Vercel, via `vercel --prod`) does not upload.
+#
+# The hosted function installs requirements.txt, the same list the Dockerfile installs.
+# pyproject.toml holds only test and lint settings, but its presence makes Vercel take it
+# as the dependency source and skip requirements.txt, so it is left out of the upload.
+# (While this file exists, Vercel ignores .gitignore, so everything to skip is listed here.)
+pyproject.toml
+tests/
+docs/
+.github/
+render.yaml
+ASSIGNMENT.md
+
+actions_log.jsonl*
+.env*
+.venv/
+.vercel/
+.mimosa/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+.vscode/
+.idea/

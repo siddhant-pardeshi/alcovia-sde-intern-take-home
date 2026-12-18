@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 from conftest import REPO_ROOT, Service
@@ -26,6 +28,20 @@ def test_root_points_a_human_at_docs_tools_and_health(api: Service) -> None:
     assert api.http.get("/docs").status_code == 200
 
 
+def test_root_sends_a_browser_to_the_docs_and_a_script_the_pointers(api: Service) -> None:
+    """Someone who follows a link to the hosted demo in a browser lands in the interactive
+    docs; anything that asks for JSON or anything at all gets the pointers unchanged."""
+    browser = api.http.get(
+        "/",
+        headers={"accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"},
+        follow_redirects=False,
+    )
+    assert browser.status_code == 307 and browser.headers["location"] == "/docs"
+    for accept in ("*/*", "application/json"):
+        response = api.http.get("/", headers={"accept": accept}, follow_redirects=False)
+        assert response.status_code == 200 and response.json()["docs"] == "/docs"
+
+
 def test_documented_start_command_binds_to_all_interfaces_and_the_platform_port(
     monkeypatch,
 ) -> None:
@@ -43,6 +59,39 @@ def test_documented_start_command_binds_to_all_interfaces_and_the_platform_port(
     monkeypatch.delenv("PORT", raising=False)
     entry.main()
     assert captured["port"] == 8000
+
+
+def test_hosted_demo_entrypoint_loads_the_service_itself_and_sets_the_log_first() -> None:
+    """The hosted demo (Vercel) imports asgi.py. It must put the action log on the function's
+    temporary disk before the service opens it, and serve the unchanged service object."""
+    script = (
+        "import os; os.environ.pop('ACTIONS_LOG_PATH', None); "
+        "import asgi, app.main; "
+        "print(os.environ['ACTIONS_LOG_PATH'], asgi.app is app.main.app)"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert completed.stdout.strip() == "/tmp/actions_log.jsonl True"
+
+
+def test_hosted_upload_installs_the_dockerfiles_dependencies_on_the_dockerfiles_python() -> None:
+    """Given a pyproject.toml, Vercel takes it as the dependency source and ignores
+    requirements.txt; this one lists no packages, so it must stay out of the upload."""
+    upload = (REPO_ROOT / ".vercelignore").read_text(encoding="utf-8")
+    left_out = {
+        line.strip() for line in upload.splitlines() if line.strip() and not line.startswith("#")
+    }
+    assert {"pyproject.toml", "tests/", ".env*", "actions_log.jsonl*"} <= left_out
+    assert not {"requirements.txt", "asgi.py", ".python-version", "data/"} & left_out
+    dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+    base = re.search(r"^FROM python:(\d+\.\d+)-", dockerfile, re.M)
+    assert base is not None
+    assert (REPO_ROOT / ".python-version").read_text(encoding="utf-8").strip() == base.group(1)
 
 
 def test_the_service_never_consults_the_system_clock() -> None:
@@ -97,6 +146,9 @@ def test_repository_hygiene() -> None:
         ".gitattributes",
         "README.md",
         "ASSIGNMENT.md",
+        "asgi.py",
+        ".vercelignore",
+        ".python-version",
     ):
         assert (REPO_ROOT / needed).exists(), needed
 
@@ -121,12 +173,13 @@ def test_readme_is_one_page_and_shows_only_what_works() -> None:
         "Fixed time",
         "Dirty rows are reported, not repaired",
         "only on durable storage",  # replay is worth nothing on a host that discards its disk
+        "per-instance and temporary",  # ... and the hosted demo's disk is exactly such a host
         "POST /reset",
     ):
         assert judgment in readme, judgment
     hosted = [
         url
-        for url in re.findall(r"https?://[^\s)\"']+", readme)
+        for url in re.findall(r"https?://[^\s)\"'`]+", readme)
         if "github.com/siddhant-pardeshi/alcovia-sde-intern-take-home" not in url
     ]
     not_deployed = "not deployed yet" in readme

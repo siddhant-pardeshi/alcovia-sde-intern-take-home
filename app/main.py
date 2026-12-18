@@ -7,8 +7,9 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import config
@@ -147,13 +148,19 @@ def create_app(data_dir: Path | None = None, log_path: Path | None = None) -> Fa
         )
 
     @app.get("/", include_in_schema=False)
-    async def index() -> dict[str, str]:
-        return {
+    async def index(request: Request) -> Response:
+        pointers = {
             "service": "Alcovia Assistant Tools",
             "docs": "/docs",
             "tools": "/tools",
             "health": "/health",
         }
+        # A browser opening the base URL (a person following a link to a hosted demo) goes
+        # straight to the interactive docs. A script, which asks for anything, gets the
+        # same pointers as JSON.
+        if "text/html" in request.headers.get("accept", ""):
+            return RedirectResponse("/docs")
+        return JSONResponse(pointers)
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
