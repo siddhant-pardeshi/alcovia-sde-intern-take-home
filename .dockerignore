@@ -1,0 +1,15 @@
+.venv/
+.git/
+.mimosa/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+tests/
+actions_log.jsonl*
+.env
+.env.*
+*.md
+pyproject.toml
+requirements-dev.txt
+render.yaml

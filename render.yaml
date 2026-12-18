@@ -1,0 +1,13 @@
+# Render Blueprint: builds the Dockerfile and serves the tool layer.
+# `render blueprint validate` checks this file; deploy with New > Blueprint.
+services:
+  - type: web
+    name: alcovia-tool-layer
+    runtime: docker
+    plan: free
+    region: singapore # closest Render region to the programme's IST users
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      # Render injects PORT (10000 by default); `python -m app` binds 0.0.0.0:$PORT.
