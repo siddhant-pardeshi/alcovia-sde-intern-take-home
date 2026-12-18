@@ -72,52 +72,53 @@
   <text x="972" y="46" text-anchor="end" class="tiny muted">fixed clock · now = 2026-12-21 10:00 IST</text>
 
   <!-- the request's path -->
-  <path class="wire" d="M160 116 H200 M360 116 H392 M552 116 H584 M744 116 H784"/>
-  <path fill="#484f58" d="M200 116 l-8 -4.5 v9 z M392 116 l-8 -4.5 v9 z M584 116 l-8 -4.5 v9 z M784 116 l-8 -4.5 v9 z"/>
+  <!-- the request's path: a clear lane along the bottom of every gate, below the captions -->
+  <path class="wire" d="M160 146 H200 M360 146 H392 M552 146 H584 M744 146 H784"/>
+  <path fill="#484f58" d="M200 146 l-8 -4.5 v9 z M392 146 l-8 -4.5 v9 z M584 146 l-8 -4.5 v9 z M784 146 l-8 -4.5 v9 z"/>
 
   <!-- the model -->
-  <rect x="28" y="80" width="132" height="72" rx="8" class="node" stroke="#58a6ff"/>
-  <path d="M47 98 h18 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 h-10 l-5 4 v-4 h-3 a4 4 0 0 1 -4 -4 v-8 a4 4 0 0 1 4 -4 z" fill="none" stroke="#58a6ff" stroke-width="1.6" stroke-linejoin="round"/>
-  <text x="94" y="136" text-anchor="middle" class="label">Model</text>
-  <text x="94" y="147" text-anchor="middle" class="tiny muted">POST /tools/&lt;name&gt;</text>
+  <rect x="28" y="72" width="132" height="88" rx="8" class="node" stroke="#58a6ff"/>
+  <path d="M47 88 h18 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 h-10 l-5 4 v-4 h-3 a4 4 0 0 1 -4 -4 v-8 a4 4 0 0 1 4 -4 z" fill="none" stroke="#58a6ff" stroke-width="1.6" stroke-linejoin="round"/>
+  <text x="94" y="124" text-anchor="middle" class="label">Model</text>
+  <text x="94" y="138" text-anchor="middle" class="tiny muted">POST /tools/&lt;name&gt;</text>
 
   <!-- gate 1 -->
-  <rect x="200" y="80" width="160" height="72" rx="8" class="gate"/>
-  <rect x="200" y="80" width="160" height="72" rx="8" class="ring ring-1"/>
-  <text x="216" y="105" class="label">1 · Identity</text>
-  <text x="216" y="131" class="sub muted">caller_id must match</text>
-  <text x="216" y="145" class="sub muted">its registered role</text>
+  <rect x="200" y="72" width="160" height="88" rx="8" class="gate"/>
+  <rect x="200" y="72" width="160" height="88" rx="8" class="ring ring-1"/>
+  <text x="216" y="98" class="label">1 · Identity</text>
+  <text x="216" y="116" class="sub muted">caller_id must match</text>
+  <text x="216" y="130" class="sub muted">its registered role</text>
 
   <!-- gate 2 -->
-  <rect x="392" y="80" width="160" height="72" rx="8" class="gate"/>
-  <rect x="392" y="80" width="160" height="72" rx="8" class="ring ring-2"/>
-  <text x="408" y="105" class="label">2 · Scope</text>
-  <text x="408" y="131" class="sub muted">teen · parent · coach:</text>
-  <text x="408" y="145" class="sub muted">only their own students</text>
+  <rect x="392" y="72" width="160" height="88" rx="8" class="gate"/>
+  <rect x="392" y="72" width="160" height="88" rx="8" class="ring ring-2"/>
+  <text x="408" y="98" class="label">2 · Scope</text>
+  <text x="408" y="116" class="sub muted">teen · parent · coach:</text>
+  <text x="408" y="130" class="sub muted">only their own students</text>
 
   <!-- gate 3 -->
-  <rect x="584" y="80" width="160" height="72" rx="8" class="gate"/>
-  <rect x="584" y="80" width="160" height="72" rx="8" class="ring ring-3"/>
-  <text x="600" y="105" class="label">3 · Rules</text>
-  <text x="600" y="131" class="sub muted">args · notice · clashes</text>
-  <text x="600" y="145" class="sub muted">all checked first</text>
+  <rect x="584" y="72" width="160" height="88" rx="8" class="gate"/>
+  <rect x="584" y="72" width="160" height="88" rx="8" class="ring ring-3"/>
+  <text x="600" y="98" class="label">3 · Rules</text>
+  <text x="600" y="116" class="sub muted">args · notice · clashes</text>
+  <text x="600" y="130" class="sub muted">all checked first</text>
 
   <!-- outcome -->
-  <rect x="784" y="80" width="188" height="72" rx="8" class="node" stroke="#3fb950"/>
-  <text x="800" y="106" class="label" fill="#3fb950">Allowed through</text>
-  <text x="800" y="128" class="sub muted">allow-listed response, or a</text>
-  <text x="800" y="142" class="sub muted">locked change + one log line</text>
+  <rect x="784" y="72" width="188" height="88" rx="8" class="node" stroke="#3fb950"/>
+  <text x="800" y="98" class="label" fill="#3fb950">Allowed through</text>
+  <text x="800" y="116" class="sub muted">allow-listed response, or a</text>
+  <text x="800" y="130" class="sub muted">locked change + one log line</text>
 
   <!-- the travelling request -->
   <g id="packet">
-    <circle cx="160" cy="116" r="5" fill="#58a6ff"/>
-    <circle cx="160" cy="116" r="11" fill="#58a6ff" opacity=".18"/>
+    <circle cx="160" cy="146" r="5" fill="#58a6ff"/>
+    <circle cx="160" cy="146" r="11" fill="#58a6ff" opacity=".18"/>
   </g>
 
   <!-- a forged call -->
   <text x="28" y="222" class="sub" fill="#f85149">A forged call</text>
   <text x="28" y="238" class="tiny muted">another family's id, or one that does not exist</text>
-  <path class="forged-wire" d="M196 228 H472 V156"/>
+  <path class="forged-wire" d="M196 228 H472 V164"/>
   <g id="forged">
     <circle cx="196" cy="228" r="6" fill="#f85149"/>
   </g>
