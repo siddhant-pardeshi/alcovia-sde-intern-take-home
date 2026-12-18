@@ -10,6 +10,10 @@ https://github.com/siddhant-pardeshi/alcovia-sde-intern-take-home · Live API: h
 
 ![How one tool call is kept safe: identity, scope, then rules; a forged call is refused the same way whether the id is foreign or nonexistent.](docs/how-a-call-is-kept-safe.svg)
 
+![A narrated walkthrough of this build.](docs/walkthrough.mp4)
+
+[Transcript](docs/walkthrough-transcript.md)
+
 ## Run it
 
 ```bash

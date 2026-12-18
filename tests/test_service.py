@@ -149,6 +149,8 @@ def test_repository_hygiene() -> None:
         "asgi.py",
         ".vercelignore",
         ".python-version",
+        "docs/walkthrough.mp4",
+        "docs/walkthrough-transcript.md",
     ):
         assert (REPO_ROOT / needed).exists(), needed
 
@@ -190,16 +192,34 @@ def test_readme_is_one_page_and_shows_only_what_works() -> None:
 
 def test_the_readme_has_one_visual_and_it_is_local_and_accessible() -> None:
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", readme)
-    local = [source for source in images if not source.startswith("http")]
-    assert len(local) == 1, images  # one compact visual, no walls of images
-    for source in local:
-        path = REPO_ROOT / source
-        assert path.exists() and path.stat().st_size < 40 * 1024, source
-        svg = path.read_text(encoding="utf-8")
-        for needed in ("<title", "<desc", "prefers-reduced-motion"):
-            assert needed in svg, needed
-        assert re.search(r"!\[[^\]]{40,}\]\(", readme)  # a real description, not a filename
+    embeds = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", readme)
+    local = [source for source in embeds if not source.startswith("http")]
+    image_ext = re.compile(r"\.(svg|png|jpe?g|gif|webp)$", re.I)
+    images = [source for source in local if image_ext.search(source)]
+    videos = [source for source in local if not image_ext.search(source)]
+    assert len(images) == 1, local  # one compact diagram, no walls of images
+    assert videos == ["docs/walkthrough.mp4"]  # the walkthrough is the only other embed
+    hero = REPO_ROOT / images[0]
+    assert hero.exists() and hero.stat().st_size < 40 * 1024, images[0]
+    svg = hero.read_text(encoding="utf-8")
+    for needed in ("<title", "<desc", "prefers-reduced-motion"):
+        assert needed in svg, needed
+    assert re.search(r"!\[[^\]]{40,}\]\(", readme)  # a real description, not a filename
+
+
+def test_the_walkthrough_video_is_real_small_and_transcribed() -> None:
+    """GitHub renders a committed mp4 in the README only under 10 MB; a silent,
+    untranscribed video would not be a substitute for the written record."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "![A narrated walkthrough of this build.](docs/walkthrough.mp4)" in readme
+    video = REPO_ROOT / "docs" / "walkthrough.mp4"
+    assert video.exists(), video
+    assert video.stat().st_size < 10 * 1024 * 1024  # GitHub's video render limit
+    head = video.read_bytes()[:12]
+    assert head[4:8] == b"ftyp" and b"isom" in head[8:12]  # a real MP4 container
+    transcript = (REPO_ROOT / "docs" / "walkthrough-transcript.md").read_text(encoding="utf-8")
+    assert "synthesized voice" in transcript  # the narration is honestly labelled
+    assert "thanks for watching" in transcript.lower()  # the whole script is there
 
 
 def test_policy_object_is_derived_from_the_faq_text_not_hard_coded() -> None:
